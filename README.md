@@ -155,3 +155,10 @@ pero no en las medias restringidas a referencias con lesion visible.
 Para otra ubicacion de los datos, pasa tambien `--data-root RUTA` al servidor
 de la demo. La calibracion se valida contra una huella de los pesos del modelo
 para impedir mezclar umbrales y checkpoints diferentes.
+
+
+## Comparativa TFM: cuatro familias
+
+Abrir [notebook de comparativa en Colab](https://colab.research.google.com/github/alerodriargui/TFMv3/blob/brain/notebooks/TFMv3_colab_comparison.ipynb), activar GPU y ejecutar en orden. Conserva el DAE original y añade VAE convolucional, WGAN-GP con encoder inspirado en f-AnoGAN y difusión gaussiana parcial con DDIM inspirada en AnoDDPM. Son adaptaciones, no reproducciones exactas de los artículos. Misma partición y evaluación; los umbrales se seleccionan en validación. GAN tiene dos fases de entrenamiento. Los resultados completos se guardan en Drive; un modelo interrumpido se reinicia. No mezclar pruebas reducidas con resultados finales.
+
+Referencias: Kingma y Welling (2014), Auto-Encoding Variational Bayes; Schlegl et al. (2019), f-AnoGAN; Gulrajani et al. (2017), Improved Training of Wasserstein GANs; Ho et al. (2020), Denoising Diffusion Probabilistic Models; Wyatt et al. (2022), AnoDDPM; Song et al. (2021), Denoising Diffusion Implicit Models.
