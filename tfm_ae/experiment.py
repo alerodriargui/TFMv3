@@ -288,7 +288,7 @@ def _evaluate(
     }
 
 # Función principal para ejecutar el experimento
-def run(config: ExperimentConfig) -> dict:
+def run(config: ExperimentConfig, trainer=None, model_name: str = 'dae') -> dict:
     if config.image_size % 8 != 0:
         raise ValueError(
             f"El DAE requiere --image-size multiplo de 8 (recibido {config.image_size})"
@@ -296,7 +296,9 @@ def run(config: ExperimentConfig) -> dict:
     set_seed(config.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     started = time.perf_counter()
-    model, history, selected_epoch = train_dae(config, device)
+    model, history, selected_epoch = (trainer or train_dae)(config, device)
+    training_seconds = time.perf_counter() - started
+    scoring_started = time.perf_counter()
 
     validation = RadiographDataset.labeled(
         split_dir(config.data_root, "val"),
@@ -318,6 +320,8 @@ def run(config: ExperimentConfig) -> dict:
     test_labels, test_scores, test_paths, _ = score_dataset_dae(
         model, test, config.batch_size, device,
     )
+
+    scoring_seconds = time.perf_counter() - scoring_started
 
     # Selección del umbral 
     threshold = _select_threshold(val_labels, val_scores)
@@ -341,6 +345,9 @@ def run(config: ExperimentConfig) -> dict:
     total_params = sum(p.numel() for p in model.parameters())
 
     report = {
+        "model": model_name,
+        "training_seconds": training_seconds,
+        "scoring_seconds": scoring_seconds,
         "config": {**asdict(config), "data_root": str(config.data_root), "output_dir": str(config.output_dir)},
         "device": str(device),
         "parameter_count": total_params,
@@ -358,11 +365,12 @@ def run(config: ExperimentConfig) -> dict:
             and config.max_eval_images_per_class is None
         ),
     }
-    with (config.output_dir / "metrics.json").open("w", encoding="utf-8") as handle:
+    temporary = config.output_dir / "metrics.json.tmp"
+    with temporary.open("w", encoding="utf-8") as handle:
         json.dump(report, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
 
-    if report["scientific_run"] and config.seed == 42:
+    if model_name == "dae" and report["scientific_run"] and config.seed == 42:
         checkpoint_dir = PROJECT_ROOT / "checkpoints"
         checkpoint_dir.mkdir(parents=True, exist_ok=True)
         torch.save(
@@ -376,4 +384,5 @@ def run(config: ExperimentConfig) -> dict:
             },
             checkpoint_dir / "modelo_autoencoder.pt",
         )
+    temporary.replace(config.output_dir / "metrics.json")
     return report
