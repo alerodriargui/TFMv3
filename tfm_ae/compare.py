@@ -100,15 +100,25 @@ def main():
     p.add_argument("--max-eval-images-per-class",type=int)
     a=p.parse_args()
     root=resolve_data_root(a.data_root)
-    rows=[]
+    a.output_root.mkdir(parents=True,exist_ok=True)
     for name in a.models:
         for seed in a.seeds:
             config=ex.ExperimentConfig(data_root=root,output_dir=a.output_root/f"{name}_seed{seed}",
                 epochs=a.epochs,batch_size=a.batch_size,seed=seed,
                 max_train_images=a.max_train_images,max_eval_images_per_class=a.max_eval_images_per_class)
-            r=run_one(name,config)
-            rows.append(dict(model=name,seed=seed,**r["test"],seconds=r["elapsed_seconds"],
-                             scientific_run=r["scientific_run"]))
+            metrics=config.output_dir/"metrics.json"
+            if metrics.exists():
+                r=json.loads(metrics.read_text())
+                old=r["config"]
+                if any(old.get(k)!=getattr(config,k) for k in ("epochs","batch_size","seed","max_train_images","max_eval_images_per_class")):
+                    raise ValueError(f"Existing incompatible run: {metrics}; choose another output root")
+                print("Skipping completed run",metrics,flush=True)
+            else:
+                r=run_one(name,config)
+            rows=[]
+            for path in sorted(a.output_root.glob("*_seed*/metrics.json")):
+                report=json.loads(path.read_text())
+                rows.append(dict(model=path.parent.name.split("_seed")[0],seed=report["config"]["seed"],**report["test"],seconds=report["elapsed_seconds"],scientific_run=report["scientific_run"]))
             with (a.output_root/"comparison.csv").open("w",newline="") as f:
                 w=csv.DictWriter(f,fieldnames=list(rows[0]))
                 w.writeheader()
