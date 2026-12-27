@@ -81,6 +81,7 @@ class Diffusion(nn.Module):
         self.steps=steps
         self.start=start
         self.net=DAE(in_channels=2,base_ch=32)
+        self.net.head=nn.Conv2d(32,1,1)
         beta=torch.linspace(.0001,.02,steps)
         self.register_buffer("beta",beta)
         self.register_buffer("abar",(1-beta).cumprod(0))
