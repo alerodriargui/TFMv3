@@ -69,24 +69,7 @@ def train_baseline(name, config, device):
 def run_one(name,config):
     if name=="dae":
         return ex.run(config)
-    # Reuse the complete existing evaluation, including localization.
-    original=ex.train_dae
-    root=ex.PROJECT_ROOT
-    try:
-        ex.train_dae=lambda c,d:train_baseline(name,c,d)
-        # Keep the legacy DAE checkpoint untouched.
-        ex.PROJECT_ROOT=config.output_dir
-        report=ex.run(config)
-        report["model"]=name
-        report["gan_adversarial_epochs"]=config.epochs if name=="gan" else 0
-        legacy=config.output_dir/"checkpoints"/"modelo_autoencoder.pt"
-        if legacy.exists():
-            legacy.unlink()
-        (config.output_dir/"metrics.json").write_text(json.dumps(report,indent=2))
-        return report
-    finally:
-        ex.train_dae=original
-        ex.PROJECT_ROOT=root
+    return ex.run(config, trainer=lambda c,d:train_baseline(name,c,d), model_name=name)
 
 def main():
     p=argparse.ArgumentParser()
@@ -118,7 +101,7 @@ def main():
             rows=[]
             for path in sorted(a.output_root.glob("*_seed*/metrics.json")):
                 report=json.loads(path.read_text())
-                rows.append(dict(model=path.parent.name.split("_seed")[0],seed=report["config"]["seed"],**report["test"],seconds=report["elapsed_seconds"],scientific_run=report["scientific_run"]))
+                rows.append(dict(model=path.parent.name.split("_seed")[0],seed=report["config"]["seed"],**report["test"],seconds=report["elapsed_seconds"],training_seconds=report.get("training_seconds"),scoring_seconds=report.get("scoring_seconds"),micro_dice=report["localization"]["splits"]["test"]["micro_dice"],micro_iou=report["localization"]["splits"]["test"]["micro_iou"],sensitivity=report["localization"]["splits"]["test"]["sensitivity"],scientific_run=report["scientific_run"]))
             with (a.output_root/"comparison.csv").open("w",newline="") as f:
                 w=csv.DictWriter(f,fieldnames=list(rows[0]))
                 w.writeheader()
